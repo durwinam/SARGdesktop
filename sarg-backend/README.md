@@ -2,12 +2,29 @@
 
 Independent control-plane for SARG Desktop. This service owns the SARG Economy ledger, catalog, manual top-up requests and owner pricing configuration. It does **not** replace Telegram's MTProto servers or claim that SARG Stars are Telegram Stars.
 
+## Current implementation status
+This is an initial development foundation, **not production-ready commerce**.
+
+Implemented in this branch:
+- Configurable SARG Star price and minimum top-up.
+- Gift catalog read endpoint and catalog storage.
+- Pending manual top-up requests.
+- Admin review of pending top-ups.
+- Append-only wallet credit on approved top-ups with a unique reference to prevent duplicate credit.
+- SQLite single-instance persistence.
+
+Not implemented yet:
+- Dedicated Telegram bot webhook/worker and bot-side order flow.
+- User identity integration and scoped short-lived credentials.
+- Gift management CRUD, gift purchase/debit and delivery.
+- Desktop client UI/API integration.
+- PostgreSQL migrations, automated tests, monitoring and backup/restore.
+- Payment provider verification. Receipt media/reference is not proof of payment; never automatically credit a wallet based only on client submission.
+
 ## Principles
 - No Docker requirement. Run directly with Python 3.11+ and SQLite for a single-instance deployment.
-- PostgreSQL can be introduced for multi-instance production; SQLite is the default bootstrap.
-- All money-like values are integer minor units (for example IRR); no floating point.
-- Wallet changes are append-only ledger entries and must be idempotent.
-- Bot-based manual payment is represented as a pending order; an authenticated owner/admin must verify the receipt outside this API before approval.
+- PostgreSQL is required before multi-instance production.
+- Store money-like values as integer minor units, never floating point.
 - Never store Telegram bot tokens in source control.
 
 ## Local / Iran VPS installation
@@ -23,7 +40,7 @@ cp .env.example .env
 uvicorn app.main:app --host 127.0.0.1 --port 8787
 ```
 
-The API intentionally binds to localhost by default. Put Nginx/Caddy in front and enable HTTPS. Configure SARG_ADMIN_TOKEN and SARG_BOT_WEBHOOK_SECRET before exposing any endpoint.
+Configure unique secrets in `.env`; keep the service on localhost behind an HTTPS reverse proxy.
 
 ## API
 - `GET /healthz`
@@ -32,7 +49,7 @@ The API intentionally binds to localhost by default. Put Nginx/Caddy in front an
 - `GET /v1/wallet/{user_id}` (requires X-SARG-Client-Token)
 - `POST /v1/topups` (requires X-SARG-Client-Token)
 - `GET /v1/admin/topups?status=pending` (requires X-SARG-Admin-Token)
-- `POST /v1/admin/topups/{id}/approve` (requires X-SARG-Admin-Token)
+- `POST /v1/admin/topups/{id}/review` (requires X-SARG-Admin-Token)
 - `POST /v1/admin/economy/config` (requires X-SARG-Admin-Token)
 
-Client authentication here is a deployment integration point: issue short-lived per-user credentials from your trusted SARG identity service. Do not accept an arbitrary user_id supplied by an unauthenticated desktop client in production.
+Client authentication is a deployment integration point: issue short-lived per-user credentials from a trusted SARG identity service. The bootstrap static client token is for initial integration testing only. Do not trust an arbitrary user_id supplied by an unauthenticated desktop client in production.
