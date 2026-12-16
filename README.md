@@ -17,6 +17,7 @@ See [sarg-backend/README.md](sarg-backend/README.md). The API currently provides
 SARG Stars are independent internal credits and cannot be described as transferable or equivalent to Telegram Stars.
 
 ## Deployment
+- [One-command HTTP/IP quick test install](QUICK-TEST-INSTALL.md)
 - [Iran VPS / Docker-free deployment](deploy/iran/README.md)
 - [SARG deployment overview](SARG-IRAN-DEPLOYMENT.md)
 - [Separate downloads and update infrastructure](distribution/README.md)
