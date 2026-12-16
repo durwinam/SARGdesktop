@@ -250,6 +250,6 @@ jobs:
         name: Upload artifact.
         if: (env.UPLOAD_ARTIFACT == 'true') || (github.ref == 'refs/heads/nightly')
         with:
-          name: ${{ env.ARTIFACT_NAME }}
+          name: SARG-Windows-x64
           path: artifact\
-          retention-days: 1
+          retention-days: 7
