@@ -1,36 +1,15 @@
 # SARG Backend
 
-Independent control-plane for SARG Desktop. This service owns the SARG Economy ledger, catalog, manual top-up requests and owner pricing configuration. It does **not** replace Telegram's MTProto servers or claim that SARG Stars are Telegram Stars.
+Independent control-plane for SARG Desktop. This service owns SARG Economy configuration, gift catalog, manual top-up requests and wallet ledger. It does not replace Telegram MTProto infrastructure or represent SARG Stars as Telegram Stars.
 
-## Current implementation status
-This is an initial development foundation, **not production-ready commerce**.
+## Status: prototype foundation
+Implemented: configurable Star price/minimum top-up, gift catalog read model/storage, pending manual top-ups, admin review, duplicate-protected append-only wallet credit, SQLite persistence.
 
-Implemented in this branch:
-- Configurable SARG Star price and minimum top-up.
-- Gift catalog read endpoint and catalog storage.
-- Pending manual top-up requests.
-- Admin review of pending top-ups.
-- Append-only wallet credit on approved top-ups with a unique reference to prevent duplicate credit.
-- SQLite single-instance persistence.
+Not yet implemented: Telegram bot webhook/worker, per-user identity tokens, gift CRUD and purchase/debit/delivery, desktop UI integration, PostgreSQL migrations, tests, production receipt verification, monitoring and backup/restore. Do not use for real payments until those items are completed and independently tested.
 
-Not implemented yet:
-- Dedicated Telegram bot webhook/worker and bot-side order flow.
-- User identity integration and scoped short-lived credentials.
-- Gift management CRUD, gift purchase/debit and delivery.
-- Desktop client UI/API integration.
-- PostgreSQL migrations, automated tests, monitoring and backup/restore.
-- Payment provider verification. Receipt media/reference is not proof of payment; never automatically credit a wallet based only on client submission.
+The bootstrap client token is shared and the prototype accepts a user_id in request data. This is intentionally a development-only integration seam, not production authentication. Before public deployment, replace it with middleware that derives the user subject from a signed, short-lived credential and ignores client-supplied identity.
 
-## Principles
-- No Docker requirement. Run directly with Python 3.11+ and SQLite for a single-instance deployment.
-- PostgreSQL is required before multi-instance production.
-- Store money-like values as integer minor units, never floating point.
-- Never store Telegram bot tokens in source control.
-
-## Local / Iran VPS installation
-See [deploy/iran/README.md](../deploy/iran/README.md).
-
-## Start
+## Run
 ```bash
 cd sarg-backend
 python3 -m venv .venv
@@ -40,16 +19,16 @@ cp .env.example .env
 uvicorn app.main:app --host 127.0.0.1 --port 8787
 ```
 
-Configure unique secrets in `.env`; keep the service on localhost behind an HTTPS reverse proxy.
+Configure unique secrets. Never commit `.env` or bot tokens.
 
-## API
+## Endpoints
 - `GET /healthz`
 - `GET /v1/economy/config`
 - `GET /v1/gifts`
-- `GET /v1/wallet/{user_id}` (requires X-SARG-Client-Token)
-- `POST /v1/topups` (requires X-SARG-Client-Token)
-- `GET /v1/admin/topups?status=pending` (requires X-SARG-Admin-Token)
-- `POST /v1/admin/topups/{id}/review` (requires X-SARG-Admin-Token)
-- `POST /v1/admin/economy/config` (requires X-SARG-Admin-Token)
+- `GET /v1/wallet/{user_id}` (prototype shared client token)
+- `POST /v1/topups` (prototype shared client token)
+- `GET /v1/admin/topups?status=pending` (admin token)
+- `POST /v1/admin/topups/{id}/review` (admin token)
+- `POST /v1/admin/economy/config` (admin token)
 
-Client authentication is a deployment integration point: issue short-lived per-user credentials from a trusted SARG identity service. The bootstrap static client token is for initial integration testing only. Do not trust an arbitrary user_id supplied by an unauthenticated desktop client in production.
+See [Iran deployment](../deploy/iran/README.md).

@@ -15,14 +15,12 @@ CREATE TABLE IF NOT EXISTS economy_config (
   min_topup_minor INTEGER NOT NULL CHECK (min_topup_minor >= 0),
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-INSERT OR IGNORE INTO economy_config(id,currency,star_price_minor,min_topup_minor)
-VALUES(1,'IRR',1000,10000);
 CREATE TABLE IF NOT EXISTS gifts (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   price_stars INTEGER NOT NULL CHECK(price_stars > 0),
-  enabled INTEGER NOT NULL DEFAULT 1,
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
   rarity TEXT NOT NULL DEFAULT 'common'
 );
 CREATE TABLE IF NOT EXISTS topups (
@@ -56,8 +54,18 @@ def connect():
     return conn
 
 def init_db():
+    currency = os.getenv("SARG_DEFAULT_CURRENCY", "IRR").upper()
+    price = int(os.getenv("SARG_DEFAULT_STAR_PRICE_MINOR", "1000"))
+    minimum = int(os.getenv("SARG_DEFAULT_MIN_TOPUP", "10000"))
+    if not currency or price <= 0 or minimum < 0:
+        raise ValueError("Invalid SARG economy defaults in environment")
     with connect() as conn:
         conn.executescript(SCHEMA)
+        conn.execute(
+            """INSERT OR IGNORE INTO economy_config
+               (id,currency,star_price_minor,min_topup_minor) VALUES(1,?,?,?)""",
+            (currency, price, minimum),
+        )
 
 @contextmanager
 def transaction():

@@ -6,7 +6,7 @@ from fastapi import FastAPI, Header, HTTPException, Depends
 from pydantic import BaseModel, Field
 from .db import init_db, connect, transaction
 
-app = FastAPI(title="SARG Economy API", version="0.1.0", docs_url="/docs")
+app = FastAPI(title="SARG Economy API", version="0.1.1", docs_url="/docs")
 
 @app.on_event("startup")
 def startup():
@@ -18,11 +18,15 @@ def require_admin(token: Optional[str] = Header(default=None, alias="X-SARG-Admi
         raise HTTPException(401, "admin authentication required")
 
 def require_client(token: Optional[str] = Header(default=None, alias="X-SARG-Client-Token")):
+    # Bootstrap-only shared secret. Replace with short-lived per-user credentials
+    # issued by the trusted SARG identity service before public production use.
     expected = os.getenv("SARG_CLIENT_TOKEN", "")
     if not expected or not token or not secrets.compare_digest(token, expected):
         raise HTTPException(401, "client authentication required")
 
 class TopupCreate(BaseModel):
+    # The current shared-token prototype trusts this user_id. Do not expose publicly
+    # until identity middleware binds user_id to the authenticated subject.
     user_id: str = Field(min_length=1, max_length=128)
     amount_minor: int = Field(gt=0, le=10**12)
     receipt_ref: str = Field(min_length=5, max_length=2048)
@@ -38,7 +42,7 @@ class Review(BaseModel):
 
 @app.get("/healthz")
 def health():
-    return {"ok": True, "service": "sarg-economy", "version": "0.1.0"}
+    return {"ok": True, "service": "sarg-economy", "version": "0.1.1"}
 
 @app.get("/v1/economy/config")
 def economy_config():
@@ -65,7 +69,6 @@ def create_topup(data: TopupCreate, _: str = Depends(require_client)):
         config = conn.execute("SELECT * FROM economy_config WHERE id=1").fetchone()
         if data.amount_minor < config["min_topup_minor"]:
             raise HTTPException(422, "amount below configured minimum")
-        # Ceiling division: users never receive fractional stars.
         stars = data.amount_minor // config["star_price_minor"]
         if stars < 1:
             raise HTTPException(422, "amount is insufficient for one star")
@@ -74,7 +77,7 @@ def create_topup(data: TopupCreate, _: str = Depends(require_client)):
                      (topup_id,data.user_id,data.amount_minor,stars,data.receipt_ref))
         return {"id": topup_id, "status": "pending", "amount_minor": data.amount_minor,
                 "currency": config["currency"], "stars_requested": stars,
-                "message": "Send the receipt reference to the configured SARG support bot. Credit is pending admin verification."}
+                "message": "Top-up is pending manual verification. No wallet credit is issued yet."}
 
 @app.get("/v1/admin/topups")
 def pending_topups(status: str = "pending", _: None = Depends(require_admin)):
@@ -96,7 +99,6 @@ def review_topup(topup_id: str, data: Review, _: None = Depends(require_admin)):
         conn.execute("UPDATE topups SET status=?,reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=?",
                      (new_status,data.reviewer,topup_id))
         if new_status == "approved":
-            # Unique reference_id makes duplicate credit impossible.
             conn.execute("INSERT INTO ledger(user_id,delta_stars,reason,reference_id) VALUES(?,?,?,?)",
                          (row["user_id"],row["stars"],"manual_topup",f"topup:{topup_id}"))
         return {"id": topup_id, "status": new_status, "credited_stars": row["stars"] if new_status == "approved" else 0}
