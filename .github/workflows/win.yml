@@ -59,14 +59,13 @@ on:
 jobs:
 
   windows:
-    if: github.event_name != 'workflow_dispatch' || (matrix.arch == 'x64' && matrix.generator == '')
     name: Windows
     runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || ((github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/nightly') && 'depot-windows-latest-16' || 'windows-latest') }}
 
     strategy:
       matrix:
-        arch: [x64_x86, x64, arm64]
-        generator: ["", "Ninja Multi-Config"]
+        arch: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["x64"]') || fromJSON('["x64_x86", "x64", "arm64"]') }}
+        generator: ${{ github.event_name == 'workflow_dispatch' && fromJSON('[""]') || fromJSON('["", "Ninja Multi-Config"]') }}
 
     env:
       UPLOAD_ARTIFACT: "true"
@@ -244,8 +243,9 @@ jobs:
         run: |
           set OUT=%TBUILD%\%REPO_NAME%\out\Debug
           mkdir artifact
-          move %OUT%\Telegram.exe artifact/
-          move %OUT%\Updater.exe artifact/
+          xcopy "%OUT%\*" "artifact\" /E /I /Y
+          if not exist "artifact\Telegram.exe" exit /b 1
+          if not exist "artifact\Updater.exe" exit /b 1
       - uses: actions/upload-artifact@v7
         name: Upload artifact.
         if: (env.UPLOAD_ARTIFACT == 'true') || (github.ref == 'refs/heads/nightly')
