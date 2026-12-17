@@ -1,3 +1,5 @@
+# This repository is a Telegram Desktop (CMake/Qt) fork, not an Autotools project.
+# The Windows application is built by win.yml; do not run ./configure/make here.
 name: C/C++ CI
 
 on:
@@ -8,16 +10,10 @@ on:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-    - name: configure
-      run: ./configure
-    - name: make
-      run: make
-    - name: make check
-      run: make check
-    - name: make distcheck
-      run: make distcheck
+      - name: Explain build workflow
+        run: |
+          echo "This repository uses CMake and Qt."
+          echo "Use the Windows workflow for the desktop executable: .github/workflows/win.yml"
+          echo "The generic Autotools configure/make workflow is intentionally disabled."
