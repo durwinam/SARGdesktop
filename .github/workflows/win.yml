@@ -64,8 +64,9 @@ jobs:
 
     strategy:
       matrix:
-        arch: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["x64"]') || fromJSON('["x64_x86", "x64", "arm64"]') }}
-        generator: ${{ github.event_name == 'workflow_dispatch' && fromJSON('[""]') || fromJSON('["", "Ninja Multi-Config"]') }}
+        # Fast test builds on dev are x64-only to produce an artifact sooner.
+        arch: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev') && fromJSON('["x64"]') || fromJSON('["x64_x86", "x64", "arm64"]') }}
+        generator: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev') && fromJSON('[""]') || fromJSON('["", "Ninja Multi-Config"]') }}
 
     env:
       UPLOAD_ARTIFACT: "true"
