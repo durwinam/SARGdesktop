@@ -233,11 +233,14 @@ jobs:
           path: artifact\\
           retention-days: 7
 
-      - name: Publish latest public Windows download.
+      - name: Deploy ZIP directly to VPS (no GitHub Release or tag).
         if: github.ref == 'refs/heads/dev' && success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          gh release view windows-test >/dev/null 2>&1 || gh release create windows-test --title "SARG Windows Test Build" --notes "Automatically updated Windows x64 test build from the dev branch." --prerelease
-          gh release upload windows-test SARG-Windows-x64.zip --clobber
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT || 22 }}
+          source: "SARG-Windows-x64.zip"
+          target: "/var/www/html/sarg/"
+          overwrite: true
